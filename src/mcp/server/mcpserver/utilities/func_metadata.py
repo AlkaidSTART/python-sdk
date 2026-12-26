@@ -379,6 +379,7 @@ def func_metadata(
         # model_rebuild right before using it 🤷
         raise InvalidSignature(f"Unable to evaluate type annotations for callable {func.__name__!r}") from e
     params = sig.parameters
+    reserved_field_names = {name for name in params if name not in skip_names}
     dynamic_pydantic_model_params: dict[str, Any] = {}
     for param in params.values():
         if param.name.startswith("_"):  # pragma: no cover
@@ -398,8 +399,14 @@ def func_metadata(
         if hasattr(BaseModel, field_name) and callable(getattr(BaseModel, field_name)):
             # Use an alias to avoid the shadowing warning
             field_kwargs["alias"] = field_name
-            # Use a prefixed field name
-            field_name = f"field_{field_name}"
+            # Use a prefixed field name that does not collide with another parameter or field
+            candidate = f"field_{field_name}"
+            suffix = 2
+            while candidate in reserved_field_names or candidate in dynamic_pydantic_model_params:
+                candidate = f"field_{field_name}_{suffix}"
+                suffix += 1
+            field_name = candidate
+            reserved_field_names.add(field_name)
 
         if param.default is not inspect.Parameter.empty:
             dynamic_pydantic_model_params[field_name] = (

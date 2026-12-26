@@ -998,6 +998,22 @@ def test_func_metadata_built_by_hand_keeps_a_given_output_schema():
         meta.convert_result({"x": "not an int"})
 
 
+def test_field_rename_avoids_parameter_collision():
+    """A shadowed parameter like `schema` must not overwrite an existing `field_schema` parameter."""
+
+    def validate_doc(schema: str, field_schema: str) -> str:
+        return f"{schema}|{field_schema}"
+
+    meta = func_metadata(validate_doc)
+    schema = meta.arg_model.model_json_schema(by_alias=True)
+    assert set(schema["properties"].keys()) == {"schema", "field_schema"}
+    assert set(schema["required"]) == {"schema", "field_schema"}
+    assert meta.validate_arguments({"schema": "doc", "field_schema": "f"}) == {
+        "schema": "doc",
+        "field_schema": "f",
+    }
+
+
 def test_func_metadata_output_fields_are_read_live():
     """Code in the wild switches structured output off or on by assigning the fields after registration."""
 
