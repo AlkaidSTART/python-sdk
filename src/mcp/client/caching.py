@@ -248,10 +248,9 @@ class ClientResponseCache:
                     # Never serve an entry the server scoped "private" out of the shared arm.
                     entry = None
             expected_type = _METHOD_RESULT_TYPES.get(method)
-            if entry is None or (expected_type is not None and not isinstance(entry.value, expected_type)):
-                copied: CacheableResult | None = None
-            else:
-                copied = entry.value.model_copy(deep=True)
+            if entry is not None and expected_type is not None and not isinstance(entry.value, expected_type):
+                raise TypeError(f"Expected {expected_type.__name__} for {method}, got {type(entry.value).__name__}")
+            copied: CacheableResult | None = None if entry is None else entry.value.model_copy(deep=True)
         except Exception:  # boundary around user store code: any read-path failure is a miss, never a failed call
             self._warn_store_failure("get")
             return None
